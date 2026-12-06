@@ -5,7 +5,6 @@ module Distribution.Nixpkgs.Haskell.FromCabal.PostProcess ( postProcess, pkg ) w
 
 import Control.Lens
 import Control.Monad.Trans.State
-import Data.List.Split
 import Data.Map ( Map )
 import qualified Data.Map as Map
 import Data.Map.Lens
@@ -78,7 +77,7 @@ hooks =
   , ("alex < 3.1.5",  set (testDepends . tool . contains (pkg "perl")) True)
   , ("alex",  set (executableDepends . tool . contains (self "happy")) True)
   , ("alsa-core", set (metaSection . platforms) (Just $ Set.singleton (NixpkgsPlatformGroup (ident # "linux"))))
-  , ("bindings-GLFW", over (libraryDepends . system) (Set.union (Set.fromList [bind "pkgs.libxext", bind "pkgs.libxfixes"])))
+  , ("bindings-GLFW", over (libraryDepends . system) (Set.union (Set.fromList [pkg "libxext", pkg "libxfixes"])))
   , ("bindings-lxc", set (metaSection . platforms) (Just $ Set.singleton (NixpkgsPlatformGroup (ident # "linux"))))
   , ("bustle", bustleOverrides)
   , ("Cabal", set doCheck False) -- test suite doesn't work in Nix
@@ -111,7 +110,7 @@ hooks =
   , ("git", set doCheck False)          -- https://github.com/vincenthz/hit/issues/33
   , ("git-annex >= 6.20170925 && < 6.20171214", set doCheck False)      -- some versions of git-annex require their test suite to be run inside of a git checkout
   , ("github-backup", set (executableDepends . tool . contains (pkg "git")) True)
-  , ("GLFW", over (libraryDepends . system) (Set.union (Set.fromList [bind "pkgs.libxext", bind "pkgs.libxfixes"])))
+  , ("GLFW", over (libraryDepends . system) (Set.union (Set.fromList [pkg "libxext", pkg "libxfixes"])))
   , ("graphviz", set (testDepends . system . contains (pkg "graphviz")) True)
   , ("gtk3", gtk3Hook)
   , ("gtkglext", gtkglextHook)
@@ -148,8 +147,8 @@ hooks =
   , ("purescript", set doCheck False) -- test suite doesn't cope with Nix build env
   , ("proto-lens-protobuf-types", set (libraryDepends . tool . contains (pkg "protobuf")) True)
   , ("proto-lens-protoc", set (libraryDepends . tool . contains (pkg "protobuf")) True)
-  , ("qtah-cpp-qt5", set (libraryDepends . system . contains (bind "pkgs.qt5.qtbase")) True)
-  , ("qtah-qt5", set (libraryDepends . tool . contains (bind "pkgs.qt5.qtbase")) True)
+  , ("qtah-cpp-qt5", set (libraryDepends . system . contains (inheritFrom "pkgs.qt5" "qtbase")) True)
+  , ("qtah-qt5", set (libraryDepends . tool . contains (inheritFrom "pkgs.qt5" "qtbase")) True)
   , ("readline", over (libraryDepends . system) (Set.union (pkgs ["readline", "ncurses"])))
   , ("req", set doCheck False)  -- test suite requires network access
   , ("rest-rewrite", over (testDepends . system) (Set.union (pkgs ["graphviz", "z3"])))
@@ -171,7 +170,7 @@ hooks =
   , ("Win32-shortcut", set (metaSection . platforms) (Just $ Set.singleton (NixpkgsPlatformGroup (ident # "windows"))))
   , ("wxc", wxcHook)
   , ("wxcore", set (libraryDepends . pkgconfig . contains (pkg "wxGTK")) True)
-  , ("X11", over (libraryDepends . system) (Set.union (Set.fromList $ map bind ["pkgs.libxinerama","pkgs.libxext","pkgs.libxrender","pkgs.libxscrnsaver"])))
+  , ("X11", over (libraryDepends . system) (Set.union (Set.fromList $ map pkg ["libxinerama","libxext","libxrender","libxscrnsaver"])))
   , ("xmonad >= 0.14.2", set phaseOverrides xmonadPostInstall)
   , ("zip-archive < 0.3.1", over (testDepends . tool) (replace (self "zip") (pkg "zip")))
   , ("zip-archive >= 0.3.1 && < 0.3.2.3", over (testDepends . tool) (Set.union (Set.fromList [pkg "zip", pkg "unzip"])))   -- https://github.com/jgm/zip-archive/issues/35
@@ -179,19 +178,13 @@ hooks =
   ]
 
 pkg :: Identifier -> Binding
-pkg i = binding # (i, path # ["pkgs",i])
+pkg = inheritFrom "pkgs"
 
 self :: Identifier -> Binding
-self i = binding # (i, path # ["self",i])
+self = inheritFrom "self"
 
 pkgs :: [Identifier] -> Set Binding
 pkgs = Set.fromList . map pkg
-
-bind :: String -> Binding
-bind s = binding # (i, path # is)
-  where
-    is = map (review ident) (splitOn "." s)
-    i = last is
 
 -- | @replace old new bset@ replaces the Nix binding @old@ with @new@ in the
 -- set of bindings @bset@. If @old@ is not found in @bset@, then the function
@@ -226,7 +219,7 @@ gfPhaseOverrides = unlines
   ]
 
 wxcHook :: Derivation -> Derivation
-wxcHook drv = drv & libraryDepends . system %~ Set.union (Set.fromList [pkg "libGL", bind "pkgs.libx11"])
+wxcHook drv = drv & libraryDepends . system %~ Set.union (Set.fromList [pkg "libGL", pkg "libx11"])
                   & libraryDepends . pkgconfig . contains (pkg "wxGTK") .~ True
                   & phaseOverrides .~ wxcPostInstall (packageVersion drv)
                   & runHaddock .~ False
@@ -295,9 +288,9 @@ stackOverrides = unlines
   ]
 
 -- Replace a binding for <package> to one to pkgs.gst_all_1.<package>
-giGstLibOverrides :: String -> Derivation -> Derivation
+giGstLibOverrides :: Identifier -> Derivation -> Derivation
 giGstLibOverrides package
-  = over (libraryDepends . pkgconfig) (replace (nullBinding (ident # package)) (binding # (ident # package, path # ["pkgs","gst_all_1", ident # package])))
+  = over (libraryDepends . pkgconfig) (replace (nullBinding package) (inheritFrom "pkgs.gst_all_1" package))
 
 giCairoPhaseOverrides :: Derivation -> Derivation
 giCairoPhaseOverrides = over phaseOverrides (++txt)
@@ -313,7 +306,7 @@ hfseventsOverrides :: Derivation -> Derivation
 hfseventsOverrides
   = set isLibrary True
   . set (metaSection . platforms) (Just $ Set.singleton (NixpkgsPlatformGroup (ident # "darwin")))
-  . over (libraryDepends . haskell) (Set.union (Set.fromList (map bind ["self.base", "self.cereal", "self.mtl", "self.text", "self.bytestring"])))
+  . over (libraryDepends . haskell) (Set.union (Set.fromList (map self ["base", "cereal", "mtl", "text", "bytestring"])))
 
 hspecCoreOverrides :: Derivation -> Derivation   -- https://github.com/hspec/hspec/issues/330
 hspecCoreOverrides = set testFlags [ "--skip", "'Test.Hspec.Core.Runner.hspecResult runs specs in parallel'" ]
@@ -330,13 +323,13 @@ gtkglextHook :: Derivation -> Derivation
 gtkglextHook = over (libraryDepends . system) (Set.union (Set.fromList deps))
   where
     deps :: [Binding]
-    deps = bind <$> [ "pkgs.gtk2"
-                    , "pkgs.libGLU"
-                    , "pkgs.libsm"
-                    , "pkgs.libice"
-                    , "pkgs.libxt"
-                    , "pkgs.libxmu"
-                    ]
+    deps = pkg <$> [ "gtk2"
+                   , "libGLU"
+                   , "libsm"
+                   , "libice"
+                   , "libxt"
+                   , "libxmu"
+                   ]
 
 bustleOverrides :: Derivation -> Derivation
 bustleOverrides = set (libraryDepends . pkgconfig . contains "system-glib = pkgs.glib") True

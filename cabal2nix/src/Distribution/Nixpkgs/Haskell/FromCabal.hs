@@ -178,7 +178,7 @@ fromPackageDescription haskellResolver nixpkgsResolver missingDeps flags Package
 
     resolveInHackage :: Identifier -> Binding
     resolveInHackage i | (i^.ident) `elem` [ unPackageName n | (Dependency n _ _) <- missingDeps ] = bindNull i
-                       | otherwise = binding # (i, path # ["self",i])   -- TODO: "self" shouldn't be hardcoded.
+                       | otherwise = inheritFrom "self" i   -- TODO: "self" shouldn't be hardcoded.
 
     -- TODO: This is all very confusing. Haskell packages refer to the Nixpkgs
     -- derivation 'foo' as 'pkgs.foo', because they live in the 'haskellPackages'

@@ -1,5 +1,10 @@
 # Revision History for language-nix
 
+## TBD
+
+* `Language.Nix.Binding`: Add `inherit` and `inheritFrom` as shorthands for
+  constructing `Binding`s that are rendered as `inherit` expressions.
+
 ## 2.3.0
 
 * `Language.Nix.Identifier` now exports `nixKeywords` which lists
