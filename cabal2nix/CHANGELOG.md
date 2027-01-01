@@ -4,10 +4,22 @@
 
 * Support building against Cabal `>= 3.18`, see
   [#721](https://github.com/NixOS/cabal2nix/pull/721).
+
 * `Distribution.Nixpkgs.Fetch`: Use `Maybe` in `DerivationSource`
   and `Source` instead of giving the empty string special meaning,
   see [#724](https://github.com/NixOS/cabal2nix/pull/724).
   **API breaking change**.
+
+* `hackage2nix`: invalid package identifiers, version ranges, version
+  constraints and compilers in the configuration file are now reported
+  as parse errors. Previously, they were only noticed (as a crash) during
+  package set generation.
+
+* `hackage2nix`: A directory in `all-cabal-hashes` that isn't a valid
+  version is now reported with its path.
+
+This is the first version of `cabal2nix` that contains contributed
+LLM output.
 
 ## 2.21.3
 

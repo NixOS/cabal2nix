@@ -13,13 +13,14 @@ import Data.Aeson
 import qualified Data.ByteString.Char8 as BS
 import qualified Data.List as List
 import Data.Map as Map
+import Data.Maybe ( fromMaybe )
 import Data.Set as Set
-import Data.String
 import Distribution.Nixpkgs.Hashes
 import Distribution.Nixpkgs.Haskell.OrphanInstances ( )
 import Distribution.Package
 import Distribution.PackageDescription
 import Distribution.PackageDescription.Parsec ( parseGenericPackageDescriptionMaybe )
+import Distribution.Parsec ( simpleParsec )
 import Distribution.Text
 import Distribution.Version
 import OpenSSL.Digest ( digest, digestByName )
@@ -34,7 +35,12 @@ readHackage path = getSubDirs path >>= foldM discoverPackageVersions mempty
     discoverPackageVersions :: Hackage -> String -> IO Hackage
     discoverPackageVersions db pkg = do
       vs <- getSubDirs (path </> pkg)
-      return (Map.insert (mkPackageName pkg) (Set.fromList (Prelude.map fromString vs)) db)
+      return (Map.insert (mkPackageName pkg) (Set.fromList (Prelude.map (parseVersion pkg) vs)) db)
+
+    parseVersion :: String -> String -> Version
+    parseVersion pkg v = fromMaybe
+      (error ("readHackage: " ++ show (path </> pkg </> v) ++ " is not a version directory"))
+      (simpleParsec v)
 
 getSubDirs :: FilePath -> IO [FilePath]
 getSubDirs path = do
