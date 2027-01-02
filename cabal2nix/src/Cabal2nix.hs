@@ -14,7 +14,6 @@ import Control.Lens
 import Control.Monad
 import Data.Maybe ( fromMaybe, isJust )
 import qualified Data.Set as Set
-import Data.String
 import Data.Time
 import Distribution.Compiler
 import Distribution.Nixpkgs.Color (colorStderrLn, warningColor)
@@ -123,7 +122,7 @@ options = do
   optHackageSnapshot
     <- optional (option utcTimeReader (long "hackage-snapshot" <> help "hackage snapshot time, ISO format"))
   optNixpkgsIdentifier
-    <- pure (\i -> Just (binding # (i, path # [ident # "pkgs", i])))
+    <- pure (\i -> Just (inheritFrom "pkgs" i))
   optUrl
     <- strArgument (metavar "URI")
   optFetchSubmodules
@@ -241,7 +240,7 @@ processPackage Options{..} pkg = do
 --            & metaSection.platforms .~ Set.fromList optPlatform
               & doCheck &&~ optDoCheck
               & doBenchmark ||~ optDoBenchmark
-              & extraFunctionArgs %~ Set.union (Set.fromList ("inherit lib":map (fromString . ("inherit " ++)) optExtraArgs))
+              & extraFunctionArgs %~ Set.union (Set.fromList ("inherit lib" : map (inherit . review ident) optExtraArgs))
 
       shell :: Doc
       shell = vcat

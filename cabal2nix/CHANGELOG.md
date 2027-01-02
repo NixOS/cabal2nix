@@ -18,6 +18,11 @@
 * `hackage2nix`: A directory in `all-cabal-hashes` that isn't a valid
   version is now reported with its path.
 
+* `cabal2nix`: `--extra-arguments` now interprets its argument as a
+  Nix identifier instead of (partial) `inherit …` expressions which
+  prevents `cabal2nix` from working with nonsensical inputs such as
+  `(pkgs) foo` which would be interpreted as `inherit (pkgs) foo`.
+
 This is the first version of `cabal2nix` that contains contributed
 LLM output.
 
